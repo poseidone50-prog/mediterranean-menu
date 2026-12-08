@@ -1,8 +1,10 @@
-// ==================== STATE & CLOUD SYNC (STILE TITAN GYM) ====================
-const STORAGE_KEY = 'mediterranea_cloud_db_v2';
+// ==================== STATE & CLOUD SYNC ====================
+const STORAGE_KEY = 'mediterranea_cloud_db_v3';
+const SCHEMA_VERSION = 3;
 const CLOUD_URL = 'https://firestore.googleapis.com/v1/projects/apollo-evens-2be21/databases/(default)/documents/mediterranean_menu/user_data';
 
 let db = {
+  schemaVersion: SCHEMA_VERSION,
   dishes: [],
   weeklyMenu: {},
   familyTitle: 'Menù Settimanale Famiglia',
@@ -30,31 +32,45 @@ function createEmptyMenu() {
   return menu;
 }
 
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      db.dishes = Array.isArray(parsed.dishes) && parsed.dishes.length ? parsed.dishes : JSON.parse(JSON.stringify(INITIAL_DISHES));
+      db.schemaVersion = SCHEMA_VERSION;
+      db.dishes = Array.isArray(parsed.dishes) ? parsed.dishes : [];
       db.weeklyMenu = parsed.weeklyMenu || createEmptyMenu();
       db.familyTitle = parsed.familyTitle || 'Menù Settimanale Famiglia';
       db.updatedAt = Number(parsed.updatedAt || 0);
     } else {
-      db.dishes = JSON.parse(JSON.stringify(INITIAL_DISHES));
+      db.schemaVersion = SCHEMA_VERSION;
+      db.dishes = JSON.parse(JSON.stringify(INITIAL_DISHES)); // []
       db.weeklyMenu = createEmptyMenu();
-      populateStarterBalancedWeek(false);
-      db.updatedAt = 0; // 0 so if cloud already has data, cloud wins on first open
+      db.familyTitle = 'Menù Settimanale Famiglia';
+      db.updatedAt = 0; // Se sul cloud esiste già un database v3 dell'utente, sincronizza da lì
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
     }
   } catch (e) {
     console.error('Errore nel caricamento dati:', e);
-    db.dishes = JSON.parse(JSON.stringify(INITIAL_DISHES));
+    db.schemaVersion = SCHEMA_VERSION;
+    db.dishes = [];
     db.weeklyMenu = createEmptyMenu();
+    db.updatedAt = 0;
   }
 }
 
 function persist() {
   try {
+    db.schemaVersion = SCHEMA_VERSION;
     db.updatedAt = Date.now();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
     updateNavCount();
@@ -86,6 +102,7 @@ async function pushToCloud() {
   }
   try {
     setCloudBadge('☁️ Salvataggio Cloud…', true);
+    db.schemaVersion = SCHEMA_VERSION;
     const body = {
       fields: {
         payload: { stringValue: JSON.stringify(db) },
@@ -127,12 +144,24 @@ async function syncFromCloud(manual = false) {
     if (!raw) return;
 
     const remoteDB = JSON.parse(raw);
+    const remoteVersion = Number(remoteDB.schemaVersion || 0);
     const remoteTime = Number(doc?.fields?.updatedAt?.integerValue || remoteDB.updatedAt || 0);
     const localTime = Number(db.updatedAt || 0);
 
+    // Se sul Cloud ci sono ancora i vecchi piatti predefiniti (v2), puliscili con il nuovo database v3
+    if (remoteVersion < SCHEMA_VERSION) {
+      db.schemaVersion = SCHEMA_VERSION;
+      db.updatedAt = Date.now();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      await pushToCloud();
+      if (manual) showToast('☁️ Database personale aggiornato sul Cloud!');
+      return;
+    }
+
     if (remoteTime > localTime) {
-      db.dishes = Array.isArray(remoteDB.dishes) && remoteDB.dishes.length ? remoteDB.dishes : db.dishes;
-      db.weeklyMenu = remoteDB.weeklyMenu || db.weeklyMenu;
+      db.schemaVersion = SCHEMA_VERSION;
+      db.dishes = Array.isArray(remoteDB.dishes) ? remoteDB.dishes : [];
+      db.weeklyMenu = remoteDB.weeklyMenu || createEmptyMenu();
       db.familyTitle = remoteDB.familyTitle || db.familyTitle || 'Menù Settimanale Famiglia';
       db.updatedAt = remoteTime;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
@@ -144,7 +173,10 @@ async function syncFromCloud(manual = false) {
       setCloudBadge('☁️ Cloud Sincronizzato', true);
       if (manual) showToast('☁️ Dati sincronizzati con il Cloud!');
     } else if (localTime > remoteTime || localTime === 0) {
-      if (localTime === 0) db.updatedAt = Date.now();
+      if (localTime === 0) {
+        db.updatedAt = Date.now();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      }
       await pushToCloud();
       if (manual) showToast('☁️ Cloud aggiornato con i tuoi ultimi dati!');
     } else {
@@ -175,7 +207,7 @@ function getGroupMeta(groupId) {
 }
 
 function sortDishIdsByCourse(dishIds) {
-  const order = { antipasto: 1, primo: 2, secondo: 3, contorno: 4, frutta: 5 };
+  const order = { antipasto: 1, primo: 2, secondo: 3, contorno: 4, frutta: 5, dolce: 6 };
   return [...dishIds].sort((a, b) => {
     const da = getDishById(a);
     const d2 = getDishById(b);
@@ -209,12 +241,12 @@ function switchView(viewName) {
   const titles = {
     planner: 'Menù Settimanale',
     database: 'Database Pietanze',
-    export: 'Scheda Immagine & Condivisione'
+    export: 'Stampa, Immagine & Condivisione'
   };
   const eyebrows = {
     planner: 'DIETA MEDITERRANEA · PIANO FAMIGLIA',
-    database: 'RICETTARIO PERSONALIZZABILE · CRUD COMPLETO',
-    export: 'ESPORTAZIONE HD PER WHATSAPP GRUPPO FAMIGLIA'
+    database: 'IL TUO RICETTARIO PERSONALIZZATO · CRUD COMPLETO',
+    export: 'STAMPA A4 E CONDIVISIONE HD PER LA FAMIGLIA'
   };
 
   document.getElementById('page-title').textContent = titles[viewName] || 'Menù Settimanale';
@@ -322,6 +354,12 @@ function renderTracker() {
 
 function renderPlannerView() {
   renderTracker();
+
+  const callout = document.getElementById('empty-db-callout');
+  if (callout) {
+    callout.classList.toggle('hidden', db.dishes.length > 0);
+  }
+
   const grid = document.getElementById('week-grid');
 
   grid.innerHTML = DAYS_OF_WEEK.map(day => {
@@ -353,7 +391,7 @@ function renderMealBox(dayId, mealType, mealLabel, dishIds) {
 
   const dishesHtml = validDishes.length === 0
     ? `<div class="empty-meal-hint" onclick="openSelectorModal('${dayId}', '${mealType}')">
-         + Nessuna pietanza selezionata. Tocca per scegliere antipasto, primo, secondo, contorno o frutta.
+         + Nessuna pietanza selezionata. Tocca per scegliere antipasto, primo, secondo, contorno, frutta o dolce.
        </div>`
     : validDishes.map(dish => {
         const cat = getCategoryMeta(dish.category);
@@ -363,7 +401,7 @@ function renderMealBox(dayId, mealType, mealLabel, dishIds) {
               <span class="cat-dot" style="background:${cat.bg}; color:${cat.color}">
                 ${cat.icon} ${cat.singular}
               </span>
-              <span class="dish-pill-name" title="${dish.name}">${dish.name}</span>
+              <span class="dish-pill-name" title="${escapeHtml(dish.name)}">${escapeHtml(dish.name)}</span>
             </div>
             <button class="dish-pill-remove" onclick="removeDishFromMeal('${dayId}', '${mealType}', '${dish.id}')" title="Rimuovi">
               ✕
@@ -409,8 +447,9 @@ function clearWholeWeek() {
   showToast('Menù settimanale azzerato');
 }
 
-// ==================== SMART MEDITERRANEAN AUTO-GENERATOR ====================
+// ==================== SMART AUTO-GENERATOR (DAI PIATTI DELL'UTENTE) ====================
 function pickRandom(arr, usedSet) {
+  if (!arr || arr.length === 0) return null;
   const unused = arr.filter(item => !usedSet.has(item.id));
   const pool = unused.length > 0 ? unused : arr;
   if (pool.length === 0) return null;
@@ -423,36 +462,41 @@ function populateStarterBalancedWeek(shouldPersist = true) {
   db.weeklyMenu = createEmptyMenu();
   const used = new Set();
 
-  const primiCereali = db.dishes.filter(d => d.category === 'primo' && d.group === 'cereali');
-  const primiLegumi = db.dishes.filter(d => d.category === 'primo' && d.group === 'legumi');
-  const primiPesce = db.dishes.filter(d => d.category === 'primo' && d.group === 'pesce');
-  const secondiPesce = db.dishes.filter(d => d.category === 'secondo' && d.group === 'pesce');
-  const secondiBianca = db.dishes.filter(d => d.category === 'secondo' && d.group === 'carne_bianca');
-  const secondiLegumi = db.dishes.filter(d => d.category === 'secondo' && d.group === 'legumi');
-  const secondiUova = db.dishes.filter(d => d.category === 'secondo' && d.group === 'uova');
-  const secondiLatticini = db.dishes.filter(d => d.category === 'secondo' && d.group === 'latticini');
-  const secondiRossa = db.dishes.filter(d => d.category === 'secondo' && d.group === 'carne_rossa');
-  const antipasti = db.dishes.filter(d => d.category === 'antipasto');
+  const allPrimi = db.dishes.filter(d => d.category === 'primo');
+  const allSecondi = db.dishes.filter(d => d.category === 'secondo');
+
+  const primiCereali = allPrimi.filter(d => d.group === 'cereali');
+  const primiLegumi = allPrimi.filter(d => d.group === 'legumi');
+  const primiPesce = allPrimi.filter(d => d.group === 'pesce');
+
+  const secondiPesce = allSecondi.filter(d => d.group === 'pesce');
+  const secondiBianca = allSecondi.filter(d => d.group === 'carne_bianca');
+  const secondiLegumi = allSecondi.filter(d => d.group === 'legumi');
+  const secondiUova = allSecondi.filter(d => d.group === 'uova');
+  const secondiLatticini = allSecondi.filter(d => d.group === 'latticini');
+  const secondiRossa = allSecondi.filter(d => d.group === 'carne_rossa');
+
   const contorni = db.dishes.filter(d => d.category === 'contorno');
   const frutti = db.dishes.filter(d => d.category === 'frutta');
+
+  const pickWithFallback = (preferred, fallback) => {
+    const pool = preferred.length ? preferred : fallback;
+    return pickRandom(pool, used);
+  };
 
   const planTemplate = [
     { day: 'lun', pPrimo: primiCereali, cSecondo: secondiPesce },
     { day: 'mar', pPrimo: primiLegumi, cSecondo: secondiUova },
     { day: 'mer', pPrimo: primiCereali, cSecondo: secondiBianca },
     { day: 'gio', pPrimo: primiLegumi, cSecondo: secondiLatticini },
-    { day: 'ven', pPrimo: primiPesce.length ? primiPesce : primiCereali, cSecondo: secondiPesce },
-    { day: 'sab', pPrimo: primiCereali, cSecondo: secondiLegumi, cAntipasto: true },
-    { day: 'dom', pPrimo: primiCereali, cSecondo: secondiRossa.length ? secondiRossa : secondiBianca, pAntipasto: true }
+    { day: 'ven', pPrimo: primiPesce, cSecondo: secondiPesce },
+    { day: 'sab', pPrimo: primiCereali, cSecondo: secondiLegumi },
+    { day: 'dom', pPrimo: primiCereali, cSecondo: secondiRossa.length ? secondiRossa : secondiBianca }
   ];
 
   planTemplate.forEach(slot => {
     const pList = [];
-    if (slot.pAntipasto) {
-      const ant = pickRandom(antipasti, used);
-      if (ant) pList.push(ant.id);
-    }
-    const primo = pickRandom(slot.pPrimo, used);
+    const primo = pickWithFallback(slot.pPrimo, allPrimi);
     if (primo) pList.push(primo.id);
     const contP = pickRandom(contorni, used);
     if (contP) pList.push(contP.id);
@@ -460,11 +504,7 @@ function populateStarterBalancedWeek(shouldPersist = true) {
     if (frutP) pList.push(frutP.id);
 
     const cList = [];
-    if (slot.cAntipasto) {
-      const antC = pickRandom(antipasti, used);
-      if (antC) cList.push(antC.id);
-    }
-    const secondo = pickRandom(slot.cSecondo, used);
+    const secondo = pickWithFallback(slot.cSecondo, allSecondi);
     if (secondo) cList.push(secondo.id);
     const contC = pickRandom(contorni, used);
     if (contC) cList.push(contC.id);
@@ -481,9 +521,14 @@ function populateStarterBalancedWeek(shouldPersist = true) {
 }
 
 function autoGenerateMenu() {
+  if (db.dishes.length === 0) {
+    showToast('🍲 Il database è vuoto! Aggiungi prima le tue pietanze.');
+    openDishFormModal();
+    return;
+  }
   populateStarterBalancedWeek(true);
   renderPlannerView();
-  showToast('✨ Settimana Mediterranea generata e sincronizzata in Cloud!');
+  showToast('✨ Settimana generata dalle tue pietanze e salvata in Cloud!');
 }
 
 // ==================== MODAL 1: SELECTOR FOR MEAL ====================
@@ -532,6 +577,7 @@ function setSelectorCategory(catId) {
 function renderSelectorList() {
   const query = (document.getElementById('selector-search-input').value || '').toLowerCase().trim();
   const currentMealList = (db.weeklyMenu[selectorState.dayId]?.[selectorState.mealType]) || [];
+  const activeCat = getCategoryMeta(selectorState.category);
 
   const filtered = db.dishes.filter(d => {
     if (d.category !== selectorState.category) return false;
@@ -547,9 +593,9 @@ function renderSelectorList() {
   if (filtered.length === 0) {
     listEl.innerHTML = `
       <div style="text-align:center; padding: 2rem 1rem; color: var(--text-muted);">
-        <p style="margin-bottom:0.6rem;">Nessun piatto trovato in questa categoria.</p>
-        <button class="btn btn-outline" onclick="openDishFormModalFromSelector()">
-          ➕ Aggiungi subito un nuovo piatto
+        <p style="margin-bottom:0.6rem;">Nessuna pietanza trovata nella categoria <b>${activeCat.label}</b>.</p>
+        <button class="btn btn-primary" onclick="openDishFormModalFromSelector()">
+          ➕ Crea ${activeCat.singular} ora
         </button>
       </div>
     `;
@@ -562,10 +608,10 @@ function renderSelectorList() {
     return `
       <div class="selector-item ${isSelected ? 'selected' : ''}" onclick="toggleDishInCurrentMeal('${dish.id}')">
         <div>
-          <div style="font-weight: 700; font-size: 0.92rem; color: #0f172a;">${dish.name}</div>
+          <div style="font-weight: 700; font-size: 0.92rem; color: #0f172a;">${escapeHtml(dish.name)}</div>
           <div style="font-size: 0.76rem; color: var(--text-muted); display:flex; gap: 0.5rem; align-items:center; margin-top:2px;">
             <span>${groupMeta.icon} ${groupMeta.label}</span>
-            ${dish.time ? `<span>&bull; ⏱️ ${dish.time}</span>` : ''}
+            ${dish.time ? `<span>&bull; ⏱️ ${escapeHtml(dish.time)}</span>` : ''}
           </div>
         </div>
         <div class="selector-check">${isSelected ? '✓' : ''}</div>
@@ -625,11 +671,23 @@ function renderDatabaseView() {
 
   const gridEl = document.getElementById('dishes-grid');
   if (filtered.length === 0) {
+    const quickButtons = CATEGORIES.map(cat => `
+      <button class="btn btn-outline" onclick="openDishFormModal(null, '${cat.id}')">
+        ${cat.icon} + ${cat.singular}
+      </button>
+    `).join('');
+
     gridEl.innerHTML = `
-      <div style="grid-column: 1/-1; text-align:center; padding: 3rem 1rem; background:white; border-radius:16px; border:1px solid var(--border-color);">
-        <p style="font-size:1rem; font-weight:700; margin-bottom:0.5rem;">Nessuna pietanza trovata</p>
-        <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:1rem;">Puoi creare subito un nuovo piatto personalizzato nel tuo database Cloud.</p>
-        <button class="btn btn-primary" onclick="openDishFormModal()">➕ Crea Nuovo Piatto</button>
+      <div style="grid-column: 1/-1; text-align:center; padding: 2.6rem 1.2rem; background:white; border-radius:16px; border:1px solid var(--border-color);">
+        <p style="font-size:1.05rem; font-weight:800; margin-bottom:0.45rem;">
+          ${db.dishes.length === 0 ? 'Il tuo database delle pietanze è vuoto' : 'Nessuna pietanza trovata con questo filtro'}
+        </p>
+        <p style="font-size:0.86rem; color:var(--text-muted); margin-bottom:1.2rem;">
+          Crea subito i tuoi antipasti, primi, secondi, contorni, frutta e dolci personalizzati.
+        </p>
+        <div style="display:flex; justify-content:center; flex-wrap:wrap; gap:0.55rem;">
+          ${quickButtons}
+        </div>
       </div>
     `;
     return;
@@ -638,7 +696,7 @@ function renderDatabaseView() {
   gridEl.innerHTML = filtered.map(dish => {
     const cat = getCategoryMeta(dish.category);
     const grp = getGroupMeta(dish.group);
-    const tagsHtml = (dish.tags || []).map(t => `<span class="tag-chip">${t}</span>`).join('');
+    const tagsHtml = (dish.tags || []).map(t => `<span class="tag-chip">${escapeHtml(t)}</span>`).join('');
 
     return `
       <div class="db-dish-card">
@@ -648,10 +706,10 @@ function renderDatabaseView() {
               ${cat.icon} ${cat.singular}
             </span>
             <span class="tag-chip">${grp.icon} ${grp.label.split(' ')[0]}</span>
-            ${dish.time ? `<span class="tag-chip">⏱️ ${dish.time}</span>` : ''}
+            ${dish.time ? `<span class="tag-chip">⏱️ ${escapeHtml(dish.time)}</span>` : ''}
           </div>
-          <div class="db-dish-title">${dish.name}</div>
-          ${dish.notes ? `<div class="db-dish-notes">${dish.notes}</div>` : ''}
+          <div class="db-dish-title">${escapeHtml(dish.name)}</div>
+          ${dish.notes ? `<div class="db-dish-notes">${escapeHtml(dish.notes)}</div>` : ''}
         </div>
 
         <div class="db-dish-footer">
@@ -675,7 +733,19 @@ function setDbCategoryFilter(catId) {
   renderDatabaseView();
 }
 
-function openDishFormModal(dishId = null) {
+function onDishCategoryChange() {
+  const idInput = document.getElementById('dish-id-input');
+  // Imposta il gruppo nutrizionale consigliato automaticamente solo durante la creazione di un nuovo piatto
+  if (idInput && idInput.value.trim()) return;
+  const catId = document.getElementById('dish-category-input').value;
+  const catMeta = getCategoryMeta(catId);
+  const groupInput = document.getElementById('dish-group-input');
+  if (catMeta && catMeta.defaultGroup && groupInput) {
+    groupInput.value = catMeta.defaultGroup;
+  }
+}
+
+function openDishFormModal(dishId = null, defaultCategory = null) {
   const modal = document.getElementById('dish-form-modal');
   const titleEl = document.getElementById('dish-form-title');
   const idInput = document.getElementById('dish-id-input');
@@ -689,7 +759,7 @@ function openDishFormModal(dishId = null) {
   if (dishId) {
     const dish = getDishById(dishId);
     if (!dish) return;
-    titleEl.textContent = '✏️ Modifica Piatto';
+    titleEl.textContent = '✏️ Modifica Pietanza';
     idInput.value = dish.id;
     nameInput.value = dish.name;
     catInput.value = dish.category;
@@ -698,13 +768,15 @@ function openDishFormModal(dishId = null) {
     tagsInput.value = (dish.tags || []).join(', ');
     notesInput.value = dish.notes || '';
   } else {
-    titleEl.textContent = '➕ Nuovo Piatto nel Database';
+    titleEl.textContent = '➕ Nuova Pietanza nel Database';
     idInput.value = '';
     nameInput.value = '';
-    catInput.value = activeDbCategory !== 'all' ? activeDbCategory : 'primo';
-    groupInput.value = 'cereali';
-    timeInput.value = '20 min';
-    tagsInput.value = 'Famiglia';
+    const chosenCat = defaultCategory || (activeDbCategory !== 'all' ? activeDbCategory : 'primo');
+    catInput.value = chosenCat;
+    const catMeta = getCategoryMeta(chosenCat);
+    groupInput.value = catMeta.defaultGroup || 'cereali';
+    timeInput.value = '';
+    tagsInput.value = '';
     notesInput.value = '';
   }
 
@@ -713,8 +785,7 @@ function openDishFormModal(dishId = null) {
 }
 
 function openDishFormModalFromSelector() {
-  openDishFormModal(null);
-  document.getElementById('dish-category-input').value = selectorState.category;
+  openDishFormModal(null, selectorState.category);
 }
 
 function saveDishForm(event) {
@@ -738,15 +809,15 @@ function saveDishForm(event) {
     const idx = db.dishes.findIndex(d => d.id === idVal);
     if (idx >= 0) {
       db.dishes[idx] = { ...db.dishes[idx], name, category, group, time, tags, notes };
-      showToast('✅ Piatto modificato e sincronizzato in Cloud!');
+      showToast('✅ Pietanza modificata e sincronizzata in Cloud!');
     }
   } else {
     const newDish = {
-      id: 'custom-' + Date.now(),
+      id: 'custom-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
       name,
       category,
       group,
-      time: time || '15 min',
+      time,
       tags,
       notes
     };
@@ -760,13 +831,14 @@ function saveDishForm(event) {
       renderSelectorTabs();
       renderSelectorList();
     }
-    showToast('✅ Nuovo piatto salvato nel Database & Cloud!');
+    showToast('✅ Nuova pietanza salvata nel Database & Cloud!');
   }
 
   persist();
   closeModal('dish-form-modal');
   renderDatabaseView();
   renderPlannerView();
+  if (currentView === 'export') renderPoster();
 }
 
 function deleteDish(dishId) {
@@ -786,25 +858,53 @@ function deleteDish(dishId) {
   persist();
   renderDatabaseView();
   renderPlannerView();
-  showToast('🗑️ Piatto eliminato anche dal Cloud');
+  if (currentView === 'export') renderPoster();
+  showToast('🗑️ Pietanza eliminata anche dal Cloud');
 }
 
-function resetDatabaseToDefault() {
-  if (!confirm('Vuoi ripristinare il database originale con tutte le pietanze predefinite (mantenendo i tuoi piatti personalizzati)?')) return;
-  const customDishes = db.dishes.filter(d => String(d.id).startsWith('custom-'));
-  db.dishes = [...customDishes, ...JSON.parse(JSON.stringify(INITIAL_DISHES))];
+function clearAllDishes() {
+  if (db.dishes.length === 0) {
+    showToast('Il database è già vuoto');
+    return;
+  }
+  if (!confirm('Vuoi davvero eliminare TUTTE le pietanze dal database e svuotare il menù settimanale?')) return;
+  db.dishes = [];
+  db.weeklyMenu = createEmptyMenu();
   persist();
   renderDatabaseView();
   renderPlannerView();
-  showToast('🔄 Database ripristinato e sincronizzato');
+  if (currentView === 'export') renderPoster();
+  showToast('🗑️ Database completamente svuotato');
 }
 
-// ==================== VIEW 3: POSTER IMAGE & WHATSAPP SHARE ====================
+// ==================== VIEW 3: PRINT, POSTER IMAGE & WHATSAPP SHARE ====================
 function onFamilyTitleChange() {
   const titleInput = document.getElementById('family-title-input');
   db.familyTitle = titleInput?.value || 'Menù Settimanale Famiglia';
   renderPoster();
   persist();
+}
+
+function getGroupedMealCourses(dishIds) {
+  const valid = sortDishIdsByCourse(dishIds || [])
+    .map(id => getDishById(id))
+    .filter(Boolean);
+
+  // Ordine fisso delle portate: Antipasto e Dolce appaiono SOLO se effettivamente inseriti nel pasto
+  const courseOrder = ['antipasto', 'primo', 'secondo', 'contorno', 'frutta', 'dolce'];
+  const grouped = [];
+
+  courseOrder.forEach(catId => {
+    const items = valid.filter(d => d.category === catId);
+    if (items.length > 0) {
+      grouped.push({
+        cat: getCategoryMeta(catId),
+        dishes: items
+      });
+    }
+  });
+
+  return grouped;
 }
 
 function renderPoster() {
@@ -813,7 +913,7 @@ function renderPoster() {
     titleInput.value = db.familyTitle;
   }
   const titleDisplay = document.getElementById('poster-title-display');
-  titleDisplay.textContent = '🌿 ' + (db.familyTitle || 'Menù Settimanale Famiglia');
+  titleDisplay.textContent = db.familyTitle || 'Menù Settimanale Famiglia';
 
   const rowsContainer = document.getElementById('poster-rows');
   rowsContainer.innerHTML = DAYS_OF_WEEK.map(day => {
@@ -836,19 +936,18 @@ function renderPoster() {
 }
 
 function renderPosterMealCell(label, dishIds) {
-  const sorted = sortDishIdsByCourse(dishIds || []);
-  const valid = sorted.map(id => getDishById(id)).filter(Boolean);
+  const groupedCourses = getGroupedMealCourses(dishIds);
 
-  const lines = valid.length === 0
+  const lines = groupedCourses.length === 0
     ? `<div style="font-size:0.8rem; color:#94a3b8; font-style:italic;">Pasto libero / fuori casa</div>`
-    : valid.map(dish => {
-        const cat = getCategoryMeta(dish.category);
+    : groupedCourses.map(({ cat, dishes }) => {
+        const names = dishes.map(d => escapeHtml(d.name)).join(' · ');
         return `
           <div class="poster-dish-line">
             <span class="poster-cat-tag" style="background:${cat.bg}; color:${cat.color}">
               ${cat.singular}
             </span>
-            <span><strong>${dish.name}</strong></span>
+            <span><strong>${names}</strong></span>
           </div>
         `;
       }).join('');
@@ -859,6 +958,11 @@ function renderPosterMealCell(label, dishIds) {
       <div class="poster-dishes">${lines}</div>
     </div>
   `;
+}
+
+function printMenu() {
+  renderPoster();
+  window.print();
 }
 
 async function downloadMenuImage() {
@@ -876,7 +980,6 @@ async function downloadMenuImage() {
       backgroundColor: '#fffbeb'
     });
 
-    // If on mobile with Web Share API file support, offer direct native share OR download
     canvas.toBlob(async blob => {
       if (!blob) return;
       const file = new File([blob], 'Menu-Settimanale-Famiglia.png', { type: 'image/png' });
@@ -885,7 +988,7 @@ async function downloadMenuImage() {
           await navigator.share({
             files: [file],
             title: db.familyTitle || 'Menù Settimanale Famiglia',
-            text: 'Ecco il nostro Menù Settimanale di Famiglia 🌿'
+            text: 'Ecco il nostro Menù Settimanale di Famiglia 🍽️'
           });
           showToast('📸 Immagine condivisa!');
           return;
@@ -912,27 +1015,24 @@ async function downloadMenuImage() {
   }
 }
 
+function formatMealCoursesForText(dishIds) {
+  const grouped = getGroupedMealCourses(dishIds);
+  if (grouped.length === 0) return 'Libero';
+  // Include la voce Antipasto (o Dolce, ecc.) SOLO se effettivamente inserita nel pasto
+  return grouped
+    .map(({ cat, dishes }) => `${cat.singular}: ${dishes.map(d => d.name).join(', ')}`)
+    .join(' | ');
+}
+
 function generateWhatsAppFormattedText() {
   const title = db.familyTitle || 'Menù Settimanale Famiglia';
-  let lines = [`🌿 *${title.toUpperCase()}* 🌿\n`];
+  let lines = [`🍽️ *${title.toUpperCase()}* 🍽️\n`];
 
   DAYS_OF_WEEK.forEach(day => {
     const dayMeals = db.weeklyMenu[day.id] || { pranzo: [], cena: [] };
-    const pDishes = sortDishIdsByCourse(dayMeals.pranzo).map(id => getDishById(id)).filter(Boolean);
-    const cDishes = sortDishIdsByCourse(dayMeals.cena).map(id => getDishById(id)).filter(Boolean);
-
     lines.push(`📌 *${day.name.toUpperCase()}*`);
-    if (pDishes.length > 0) {
-      lines.push(`  ☀️ *Pranzo:* ${pDishes.map(d => d.name).join(' + ')}`);
-    } else {
-      lines.push(`  ☀️ *Pranzo:* Libero`);
-    }
-
-    if (cDishes.length > 0) {
-      lines.push(`  🌙 *Cena:* ${cDishes.map(d => d.name).join(' + ')}`);
-    } else {
-      lines.push(`  🌙 *Cena:* Libero`);
-    }
+    lines.push(`  ☀️ *Pranzo:* ${formatMealCoursesForText(dayMeals.pranzo)}`);
+    lines.push(`  🌙 *Cena:* ${formatMealCoursesForText(dayMeals.cena)}`);
     lines.push('');
   });
 
@@ -960,7 +1060,7 @@ function openCloudBackupModal() {
 function exportBackupJson() {
   const payload = {
     app: 'MEDITERRANEA',
-    version: '2.0',
+    version: '3.0',
     exportedAt: new Date().toISOString(),
     data: db
   };
@@ -983,6 +1083,7 @@ function restoreBackupJson(event) {
       const data = parsed.data || parsed;
       if (!Array.isArray(data.dishes) || !data.weeklyMenu) throw new Error('Invalid format');
       if (!confirm('Vuoi ripristinare il backup? I dati verranno sincronizzati anche sul Cloud.')) return;
+      db.schemaVersion = SCHEMA_VERSION;
       db.dishes = data.dishes;
       db.weeklyMenu = data.weeklyMenu;
       db.familyTitle = data.familyTitle || 'Menù Settimanale Famiglia';

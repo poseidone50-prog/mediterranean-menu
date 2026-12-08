@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex,nofollow" />
   <meta name="theme-color" content="#0d2922" />
-  <meta name="description" content="MEDITERRANEA: Menù Settimanale Famiglia, Database Pietanze e Sincronizzazione Cloud." />
+  <meta name="description" content="MEDITERRANEA: Menù Settimanale Famiglia, Database Pietanze Personalizzabile e Sincronizzazione Cloud." />
   <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <title>MEDITERRANEA — Menù Settimanale Famiglia &amp; Cloud</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,10 +20,12 @@
 <body>
 
   <div class="app-layout">
-    <!-- SIDEBAR (STILE TITAN GYM) -->
+    <!-- SIDEBAR -->
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-logo">🌿</div>
+        <div class="brand-logo">
+          <img src="icon-192.png" alt="Logo MEDITERRANEA" />
+        </div>
         <div>
           <strong>MEDITERRANEA</strong>
           <small>MENÙ FAMIGLIA · CLOUD</small>
@@ -33,10 +37,10 @@
         <span>📅</span>Menù Settimanale
       </button>
       <button class="navbtn" data-view="database" onclick="switchView('database')">
-        <span>🍲</span>Database Pietanze (<span id="nav-dish-count">0</span>)
+        <span>🍲</span><span>Database Pietanze (<span id="nav-dish-count">0</span>)</span>
       </button>
       <button class="navbtn" data-view="export" onclick="switchView('export')">
-        <span>📸</span>Immagine &amp; WhatsApp
+        <span>🖨️</span>Stampa &amp; Immagine
       </button>
 
       <div class="navlabel">SINCRONIZZAZIONE</div>
@@ -52,7 +56,7 @@
 
     <!-- MAIN CONTENT -->
     <main class="main-area">
-      <!-- TOPBAR CON STATO CLOUD (COME TITAN GYM) -->
+      <!-- TOPBAR CON STATO CLOUD -->
       <div class="topbar">
         <div>
           <div class="eyebrow" id="page-eyebrow">DIETA MEDITERRANEA · PIANO FAMIGLIA</div>
@@ -70,22 +74,46 @@
       <!-- ==================== VIEW 1: WEEKLY PLANNER ==================== -->
       <section id="view-planner">
         <div class="hero-banner">
-          <div class="eyebrow" style="color: #fde68a;">🌿 STILE APP PALESTRA · SINCRONIZZAZIONE CLOUD 24/7</div>
-          <h2>Componi il menù di famiglia e condividilo in un tocco.</h2>
-          <p>Scegli antipasti, primi, secondi, contorni e frutta dal tuo database personalizzabile. Tutto quello che modifichi sul PC o sul cellulare si sincronizza in automatico nel Cloud.</p>
-          <div class="hero-actions">
-            <button class="btn btn-white" onclick="autoGenerateMenu()">✨ Genera Settimana Equilibrata</button>
-            <button class="btn btn-glass" onclick="switchView('export')">📸 Crea Immagine HD per Famiglia</button>
-            <button class="btn btn-glass" onclick="openDishFormModal()">➕ Aggiungi Nuovo Piatto</button>
+          <div class="hero-banner-inner">
+            <div class="hero-banner-text">
+              <div class="eyebrow" style="color: #fde68a;">🍽️ IL TUO RICETTARIO · SINCRONIZZAZIONE CLOUD 24/7</div>
+              <h2>Componi il menù di famiglia e stampalo o condividilo in un tocco.</h2>
+              <p>Crea il tuo database personale di antipasti, primi, secondi, contorni, frutta e dolci. Tutto quello che modifichi sul PC o sul cellulare si sincronizza in automatico nel Cloud.</p>
+              <div class="hero-actions">
+                <button class="btn btn-white" onclick="openDishFormModal()">➕ Aggiungi Nuova Pietanza</button>
+                <button class="btn btn-glass" onclick="switchView('database')">🍲 Gestisci Database</button>
+                <button class="btn btn-glass" onclick="switchView('export')">🖨️ Visualizza / Stampa Menù</button>
+                <button class="btn btn-glass" onclick="autoGenerateMenu()">✨ Genera Settimana</button>
+              </div>
+            </div>
+            <div class="hero-banner-visual">
+              <img src="menu-plate.png" alt="Piatto Menù Settimanale" class="hero-plate-img" />
+            </div>
           </div>
         </div>
 
-        <!-- Tracker Dieta Mediterranea stile App Palestra -->
+        <!-- Avviso quando il database è ancora vuoto -->
+        <div id="empty-db-callout" class="empty-db-callout hidden">
+          <div>
+            <strong>👋 Il tuo Database Pietanze è pronto per essere creato!</strong>
+            <p>Aggiungi i tuoi antipasti, primi, secondi, contorni, frutta e dolci preferiti per iniziare a comporre il menù settimanale.</p>
+          </div>
+          <div class="quick-course-buttons">
+            <button class="btn btn-primary" onclick="openDishFormModal(null, 'antipasto')">➕ Antipasto</button>
+            <button class="btn btn-primary" onclick="openDishFormModal(null, 'primo')">➕ Primo</button>
+            <button class="btn btn-primary" onclick="openDishFormModal(null, 'secondo')">➕ Secondo</button>
+            <button class="btn btn-primary" onclick="openDishFormModal(null, 'contorno')">➕ Contorno</button>
+            <button class="btn btn-primary" onclick="openDishFormModal(null, 'frutta')">➕ Frutta</button>
+            <button class="btn btn-primary" onclick="openDishFormModal(null, 'dolce')">➕ Dolce</button>
+          </div>
+        </div>
+
+        <!-- Tracker Dieta Mediterranea -->
         <div class="tracker-card">
           <div class="tracker-header">
             <div class="tracker-title">
               <h2>💪 Tracker Frequenze Settimanali (Dieta Mediterranea)</h2>
-              <span id="med-score-badge" class="badge-score">Bilanciamento: Ottimo</span>
+              <span id="med-score-badge" class="badge-score">In compilazione</span>
             </div>
             <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
               <button class="btn btn-danger-ghost" onclick="clearWholeWeek()">🗑️ Svuota Settimana</button>
@@ -106,17 +134,17 @@
       <section id="view-database" class="hidden">
         <div class="db-toolbar">
           <div>
-            <h2 style="font-size: 1.15rem; font-weight: 800;">📚 Database Pietanze (Sincronizzato in Cloud)</h2>
+            <h2 style="font-size: 1.15rem; font-weight: 800;">📚 Il Tuo Database Pietanze (Sincronizzato in Cloud)</h2>
             <p style="font-size: 0.84rem; color: var(--text-muted);">
-              Inserisci nuovi piatti, modifica quelli già creati o elimina quelli che non usi: le modifiche saranno subito disponibili su tutti i tuoi dispositivi.
+              Crea, modifica ed elimina i tuoi antipasti, primi, secondi, contorni, frutta e dolci: saranno subito disponibili su PC e smartphone.
             </p>
           </div>
           <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
             <button class="btn btn-primary" onclick="openDishFormModal()">
-              ➕ Nuovo Piatto
+              ➕ Nuova Pietanza
             </button>
-            <button class="btn btn-outline" onclick="resetDatabaseToDefault()" title="Ripristina i piatti predefiniti">
-              🔄 Ripristina Predefiniti
+            <button class="btn btn-danger-ghost" onclick="clearAllDishes()" title="Elimina tutte le pietanze dal database">
+              🗑️ Svuota Database
             </button>
           </div>
         </div>
@@ -128,7 +156,7 @@
               type="text"
               id="db-search-input"
               class="search-input"
-              placeholder="Cerca piatto per nome, ingrediente o nota (es. salmone, ceci, veloce)..."
+              placeholder="Cerca piatto per nome, ingrediente o nota (es. salmone, tiramisù, veloce)..."
               oninput="renderDatabaseView()"
             />
           </div>
@@ -143,13 +171,13 @@
         </div>
       </section>
 
-      <!-- ==================== VIEW 3: EXPORT IMAGE & WHATSAPP ==================== -->
+      <!-- ==================== VIEW 3: EXPORT IMAGE, PRINT & WHATSAPP ==================== -->
       <section id="view-export" class="hidden export-section">
         <div class="export-controls-card">
           <div>
-            <h2 style="font-size: 1.15rem; font-weight: 800;">📸 Scheda Grafica ad Alta Definizione</h2>
+            <h2 style="font-size: 1.15rem; font-weight: 800;">🖨️ Menù da Stampare, Visualizzare &amp; Condividere</h2>
             <p style="font-size: 0.84rem; color: var(--text-muted);">
-              Scarica o condividi direttamente l'immagine nitida PNG sul gruppo WhatsApp di famiglia oppure invia il riepilogo testuale.
+              Stampa il menù in A4, scarica l'immagine HD PNG oppure condividi il riepilogo su WhatsApp. La voce <b>Antipasto</b> (e <b>Dolce</b>) compare solo nei pasti in cui l'hai inserita.
             </p>
           </div>
           <div style="display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center;">
@@ -162,8 +190,11 @@
               placeholder="Titolo scheda..."
               oninput="onFamilyTitleChange()"
             />
-            <button class="btn btn-primary" id="btn-download-png" onclick="downloadMenuImage()">
-              📥 Scarica / Condividi Immagine PNG (HD)
+            <button class="btn btn-primary" onclick="printMenu()">
+              🖨️ Stampa / PDF
+            </button>
+            <button class="btn btn-soft" id="btn-download-png" onclick="downloadMenuImage()">
+              📥 Scarica Immagine PNG (HD)
             </button>
             <button class="btn btn-accent" onclick="shareWhatsAppText()">
               💬 Invia Testo WhatsApp
@@ -175,12 +206,15 @@
         </div>
 
         <div class="poster-wrapper">
-          <!-- Poster renderizzato a 1080px per nitidezza garantita anche da smartphone -->
+          <!-- Poster renderizzato a 1080px per nitidezza garantita in stampa e su smartphone -->
           <div id="menu-poster">
             <div class="poster-header">
-              <div class="poster-brand">
-                <h2 id="poster-title-display">🌿 Menù Settimanale Famiglia</h2>
-                <p>Alimentazione Equilibrata &bull; Dieta Mediterranea</p>
+              <div class="poster-header-left">
+                <img src="menu-plate.png" alt="Piatto Menù" class="poster-plate-img" />
+                <div class="poster-brand">
+                  <h2 id="poster-title-display">Menù Settimanale Famiglia</h2>
+                  <p>Piano Settimanale Personalizzato &bull; Cucina di Famiglia</p>
+                </div>
               </div>
               <div class="poster-week-badge">
                 <span>Piano Settimanale</span>
@@ -194,14 +228,14 @@
 
             <div class="poster-footer">
               <span>🫒 Olio Extravergine d'Oliva a crudo &bull; 💧 1.5–2L di acqua al giorno</span>
-              <span id="poster-summary-stats">Equilibrio Mediterraneo controllato</span>
+              <span id="poster-summary-stats">Menù Settimanale Famiglia</span>
             </div>
           </div>
         </div>
       </section>
     </main>
 
-    <!-- MOBILE BOTTOM BAR (IDENTICA A TITAN GYM SU SMARTPHONE) -->
+    <!-- MOBILE BOTTOM BAR -->
     <nav class="mobilebar" aria-label="Navigazione Mobile">
       <button class="active" data-view="planner" onclick="switchView('planner')">
         <span>📅</span>Menù
@@ -210,7 +244,7 @@
         <span>🍲</span>Pietanze
       </button>
       <button data-view="export" onclick="switchView('export')">
-        <span>📸</span>Immagine
+        <span>🖨️</span>Stampa
       </button>
       <button onclick="openCloudBackupModal()">
         <span>☁️</span>Cloud
@@ -230,7 +264,7 @@
       </div>
       <div class="modal-body">
         <div id="selector-tabs" class="selector-tabs">
-          <!-- Antipasti | Primi | Secondi | Contorni | Frutta -->
+          <!-- Antipasti | Primi | Secondi | Contorni | Frutta | Dolci -->
         </div>
         <div class="search-box" style="margin-bottom: 0.85rem;">
           <span class="search-icon">🔍</span>
@@ -248,7 +282,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-outline" onclick="openDishFormModalFromSelector()">
-          ➕ Crea Nuovo Piatto
+          ➕ Crea Nuova Pietanza
         </button>
         <button class="btn btn-primary" onclick="closeModal('selector-modal')">
           ✅ Fatto
@@ -261,7 +295,7 @@
   <div id="dish-form-modal" class="modal-backdrop" onclick="handleBackdropClick(event, 'dish-form-modal')">
     <div class="modal-content" style="max-width: 540px;">
       <div class="modal-header">
-        <h3 id="dish-form-title">Nuovo Piatto</h3>
+        <h3 id="dish-form-title">Nuova Pietanza</h3>
         <button class="modal-close" onclick="closeModal('dish-form-modal')">✕</button>
       </div>
       <form id="dish-form" onsubmit="saveDishForm(event)">
@@ -275,18 +309,19 @@
                 id="dish-name-input"
                 class="form-control"
                 required
-                placeholder="Es. Parmigiana leggera di melanzane al forno"
+                placeholder="Es. Spiedini con patatine, Tiramisù, Pasta al pomodoro..."
               />
             </div>
 
             <div class="form-group">
-              <label for="dish-category-input">Portata (Ambito) *</label>
-              <select id="dish-category-input" class="form-control" required>
+              <label for="dish-category-input">Portata (Categoria) *</label>
+              <select id="dish-category-input" class="form-control" required onchange="onDishCategoryChange()">
                 <option value="antipasto">🫒 Antipasto</option>
                 <option value="primo">🍝 Primo Piatto</option>
-                <option value="secondo">🐟 Secondo Piatto</option>
+                <option value="secondo">🍖 Secondo Piatto</option>
                 <option value="contorno">🥗 Contorno</option>
                 <option value="frutta">🍎 Frutta</option>
+                <option value="dolce">🍰 Dolce</option>
               </select>
             </div>
 
@@ -302,6 +337,8 @@
                 <option value="carne_rossa">🥩 Carne Rossa / Salumi</option>
                 <option value="verdura">🥦 Verdura e Ortaggi</option>
                 <option value="frutta">🍎 Frutta</option>
+                <option value="dolci">🍰 Dolci / Dessert</option>
+                <option value="altro">🍽️ Altro / Misto</option>
               </select>
             </div>
 
@@ -321,7 +358,7 @@
                 type="text"
                 id="dish-tags-input"
                 class="form-control"
-                placeholder="Es. Veloce, Bambini, Cena"
+                placeholder="Es. Veloce, Bambini, Domenica"
               />
             </div>
 
@@ -331,7 +368,7 @@
                 type="text"
                 id="dish-notes-input"
                 class="form-control"
-                placeholder="Es. Cotto al forno senza frittura con basilico fresco"
+                placeholder="Es. Cotto al forno, con basilico fresco..."
               />
             </div>
           </div>
@@ -353,7 +390,7 @@
       </div>
       <div class="modal-body" style="display:flex; flex-direction:column; gap:1rem;">
         <p style="font-size:0.86rem; color:var(--text-muted);">
-          Proprio come nell'app palestra (TITAN GYM), i tuoi piatti e il menù settimanale sono sincronizzati automaticamente sul tuo Cloud Firebase (<code>mediterranean_menu/user_data</code>).
+          I tuoi piatti e il menù settimanale sono sincronizzati automaticamente sul tuo Cloud Firebase (<code>mediterranean_menu/user_data</code>).
         </p>
         <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
           <button class="btn btn-primary" onclick="syncFromCloud(true)">🔄 Sincronizza ora col Cloud</button>
