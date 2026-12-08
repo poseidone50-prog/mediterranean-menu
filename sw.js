@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mediterranea-menu-v3.0-nocache';
+const CACHE_NAME = 'mediterranea-menu-v3.1-nocache';
 
 self.addEventListener('install', event => {
   self.skipWaiting();

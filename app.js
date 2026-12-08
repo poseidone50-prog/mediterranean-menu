@@ -768,7 +768,7 @@ function openDishFormModal(dishId = null, defaultCategory = null) {
     tagsInput.value = (dish.tags || []).join(', ');
     notesInput.value = dish.notes || '';
   } else {
-    titleEl.textContent = '➕ Nuova Pietanza nel Database';
+    titleEl.textContent = '➕ Nuova Pietanza';
     idInput.value = '';
     nameInput.value = '';
     const chosenCat = defaultCategory || (activeDbCategory !== 'all' ? activeDbCategory : 'primo');

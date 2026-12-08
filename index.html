@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=3.1" />
   <!-- html2canvas per generare l'immagine HD del menù da inviare su WhatsApp -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 </head>
@@ -293,12 +293,12 @@
 
   <!-- ==================== MODAL 2: CREA / MODIFICA PIATTO (CRUD) ==================== -->
   <div id="dish-form-modal" class="modal-backdrop" onclick="handleBackdropClick(event, 'dish-form-modal')">
-    <div class="modal-content" style="max-width: 540px;">
+    <div class="modal-content modal-content-form">
       <div class="modal-header">
         <h3 id="dish-form-title">Nuova Pietanza</h3>
-        <button class="modal-close" onclick="closeModal('dish-form-modal')">✕</button>
+        <button type="button" class="modal-close" onclick="closeModal('dish-form-modal')">✕</button>
       </div>
-      <form id="dish-form" onsubmit="saveDishForm(event)">
+      <form id="dish-form" class="modal-form" onsubmit="saveDishForm(event)">
         <div class="modal-body">
           <input type="hidden" id="dish-id-input" />
           <div class="form-grid">
